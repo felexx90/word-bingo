@@ -10,6 +10,7 @@
 
   // Keeps the project's original key so games already saved in a browser still load.
   const STORAGE_KEY = 'bingo_local_state_v1';
+  const MAX_SESSION_BYTES = 10 * 1024 * 1024;
 
   function currentLang() {
     return I18n.resolveLang(state && state.config ? state.config.lang : I18n.DEFAULT_LANG);
@@ -264,19 +265,44 @@
   };
 
   // ==================== STORAGE & HELPERS ====================
+  // Copies only the known settings whose type matches the default.
+  function pickSettings(defaults, raw) {
+    const result = { ...defaults };
+    Object.keys(defaults).forEach((key) => {
+      const value = raw ? raw[key] : undefined;
+      if (typeof value === typeof defaults[key] && Array.isArray(value) === Array.isArray(defaults[key])) {
+        result[key] = value;
+      }
+    });
+    return result;
+  }
+
+  // Saved and imported data is untrusted: rebuild it instead of using it as is.
+  function sanitizeState(raw) {
+    const defaults = createDefaultState();
+    const config = pickSettings(defaults.config, raw.config);
+    config.lang = I18n.resolveLang(config.lang);
+    if (![3, 4, 5].includes(config.gridSize)) config.gridSize = defaults.config.gridSize;
+    config.cardCount = Math.max(1, Math.min(200, Math.floor(config.cardCount) || 1));
+
+    const validation = pickSettings(defaults.validation, raw.validation);
+    validation.customMask = validation.customMask.slice(0, 25).map(Boolean);
+
+    return {
+      activeTab: ['cards', 'caller', 'validator'].includes(raw.activeTab) ? raw.activeTab : defaults.activeTab,
+      config,
+      game: Engine.sanitizeGame(raw.game),
+      caller: pickSettings(defaults.caller, raw.caller),
+      validation
+    };
+  }
+
   function loadState() {
     const defaults = createDefaultState();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaults;
-      const parsed = JSON.parse(raw);
-      return {
-        ...defaults,
-        ...parsed,
-        config: { ...defaults.config, ...(parsed.config || {}) },
-        caller: { ...defaults.caller, ...(parsed.caller || {}) },
-        validation: { ...defaults.validation, ...(parsed.validation || {}) }
-      };
+      return sanitizeState(JSON.parse(raw));
     } catch (_) {
       return defaults;
     }
@@ -637,7 +663,7 @@
           <span class="bingo-card-id">${escapeHtml(card.id)}</span>
         </div>
         ${lettersHtml}
-        <div class="bingo-board size-${card.gridSize}">
+        <div class="bingo-board size-${Number(card.gridSize)}">
           ${cellsHtml}
         </div>
         <div class="bingo-card-footer">
@@ -1636,6 +1662,10 @@
 
   function importSessionJson(file) {
     if (!file) return;
+    if (file.size > MAX_SESSION_BYTES) {
+      showToast(t('toastSessionLoadError'), 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -1644,15 +1674,9 @@
         if (!imported || typeof imported !== 'object' || !imported.config) {
           throw new Error('Invalid');
         }
+        const nextState = sanitizeState(imported);
         stopAutoDraw();
-        const defaults = createDefaultState();
-        state = {
-          ...defaults,
-          ...imported,
-          config: { ...defaults.config, ...(imported.config || {}) },
-          caller: { ...defaults.caller, ...(imported.caller || {}) },
-          validation: { ...defaults.validation, ...(imported.validation || {}) }
-        };
+        state = nextState;
         saveState(true);
         applyStaticTranslations();
         syncConfigInputsFromState();

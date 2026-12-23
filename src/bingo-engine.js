@@ -677,6 +677,62 @@
     return null;
   }
 
+  // Rebuilds a saved game from untrusted JSON, keeping only known fields with the expected types.
+  // Returns null when there is no game and throws when the data is not a valid game.
+  function sanitizeGame(raw) {
+    if (raw === null || raw === undefined) return null;
+    const check = (ok) => {
+      if (!ok) throw new Error('Invalid saved game');
+    };
+    const isText = (value) => typeof value === 'string' && value.length <= 1000;
+    const wordList = (value) => {
+      check(Array.isArray(value) && value.length <= 5000 && value.every(isText));
+      return value.slice();
+    };
+
+    const size = raw.gridSize;
+    check([3, 4, 5].includes(size));
+    check(Array.isArray(raw.cards) && raw.cards.length >= 1 && raw.cards.length <= 200);
+
+    const cards = raw.cards.map((card, cardPos) => {
+      check(card && card.gridSize === size && isText(card.id));
+      check(Array.isArray(card.cells) && card.cells.length === size * size);
+      const cells = card.cells.map((cell, index) => {
+        check(cell && isText(cell.text));
+        const isFree = cell.isFree === true;
+        return {
+          index,
+          row: Math.floor(index / size),
+          col: index % size,
+          text: cell.text,
+          normalized: isFree ? '__FREE__' : normalizeWord(cell.text),
+          isFree
+        };
+      });
+      return {
+        index: cardPos + 1,
+        id: card.id,
+        gridSize: size,
+        freeCenter: card.freeCenter === true,
+        cells,
+        signature: cells.map((c) => c.normalized).join('|')
+      };
+    });
+
+    return {
+      wordPool: wordList(raw.wordPool),
+      cards,
+      gridSize: size,
+      freeCenter: raw.freeCenter === true,
+      title: isText(raw.title) ? raw.title : 'BINGO',
+      showBingoLetters: raw.showBingoLetters === true,
+      theme: isText(raw.theme) ? raw.theme : 'classic',
+      calledWords: wordList(raw.calledWords),
+      remainingWords: wordList(raw.remainingWords),
+      createdAt: isText(raw.createdAt) ? raw.createdAt : ''
+    };
+  }
+
   function createDrawDeck(wordPool, rng) {
     return shuffle(Array.isArray(wordPool) ? wordPool : [], rng);
   }
@@ -710,6 +766,7 @@
     scanAllCards,
     validateManualWords,
     findCardByQuery,
+    sanitizeGame,
     createDrawDeck,
     defaultCustomMask
   };

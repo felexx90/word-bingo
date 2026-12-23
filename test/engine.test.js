@@ -301,6 +301,43 @@ test('i18n dictionaries (es, en, fr) have identical keys and valid localized pre
   assert.strictEqual(I18n.translateGroup('fr', { type: 'row', number: 2 }), 'Ligne 2');
 });
 
+test('sanitizeGame keeps valid saved games and rejects manipulated ones', () => {
+  const words = makeWords(30);
+  const { cards } = Engine.generateCards({ words, count: 200 });
+  const game = {
+    wordPool: words,
+    cards,
+    gridSize: 5,
+    freeCenter: true,
+    title: 'BINGO',
+    showBingoLetters: true,
+    theme: 'classic',
+    calledWords: words.slice(0, 3),
+    remainingWords: words.slice(3),
+    createdAt: '2026-12-23T00:00:00.000Z'
+  };
+  const saved = () => JSON.parse(JSON.stringify(game));
+  assert.deepStrictEqual(Engine.sanitizeGame(saved()), game);
+  assert.strictEqual(Engine.sanitizeGame(null), null);
+  assert.strictEqual(Engine.sanitizeGame({ ...saved(), extra: '<img>' }).extra, undefined);
+
+  const rejects = (change) => {
+    const broken = saved();
+    change(broken);
+    assert.throws(() => Engine.sanitizeGame(broken), /Invalid saved game/);
+  };
+  rejects((g) => { g.cards[0].gridSize = '5"><img src=x onerror=alert(1)>'; });
+  rejects((g) => { g.gridSize = '5'; });
+  rejects((g) => { g.gridSize = 1000000; });
+  rejects((g) => { g.cards = 'x'; });
+  rejects((g) => { g.cards = g.cards.concat(g.cards); });
+  rejects((g) => { g.cards[0].cells.pop(); });
+  rejects((g) => { g.cards[0].cells[0].text = { toString: 'x' }; });
+  rejects((g) => { g.cards[0].id = 7; });
+  rejects((g) => { g.wordPool = null; });
+  rejects((g) => { g.calledWords = [1]; });
+});
+
 test('tieProbability matches simulated games and suggestWordCount meets its goal', () => {
   [['line', 5, 30], ['blackout', 5, 30], ['line', 4, 30], ['blackout', 3, 20]].forEach(([patternId, gridSize, wordCount]) => {
     const words = makeWords(wordCount);
