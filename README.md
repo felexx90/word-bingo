@@ -18,7 +18,7 @@ Games are saved in the browser you are using. To move one to another device, use
 
 ## Development
 
-You need [Node.js](https://nodejs.org) 20 or later. There are no dependencies to install.
+You need [Node.js](https://nodejs.org) 20 or later. You only need to install dependencies to deploy.
 
 ```bash
 npm test        # run the tests
@@ -38,13 +38,11 @@ Both files have the same content, with everything included in a single file. Ope
 
 ## Deployment
 
-`dist/` is a static site, so any static host works. To publish it on Cloudflare Workers with the [`cf` CLI](https://developers.cloudflare.com/cf/):
+Every push to `main` runs the tests and, if they pass, publishes the site to Cloudflare Workers with [GitHub Actions](.github/workflows/deploy.yml). Pull requests only run the tests.
 
-```bash
-npm run deploy
-```
+To deploy your own copy, add two repository secrets: `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` with the **Workers Scripts: Edit** permission. The Worker takes its name from the repository folder.
 
-The Worker takes its name from the project folder.
+You can also publish from your computer with `npm install` and `npm run deploy`. Since `dist/` is a static site, any other static host works too.
 
 ## How the word suggestion works
 
