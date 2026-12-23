@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Bingo — Card Generator, Caller &amp; Validator</title>
+  <meta name="description" content="Make bingo cards with your own words, call them at random and check the winners.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="i18n.js"></script>
+  <script defer src="bingo-engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">B</div>
+          <div class="brand-copy">
+            <h1 data-i18n="brandTitle">Word Bingo</h1>
+            <p data-i18n="brandSubtitle">Custom cards, live caller &amp; validator</p>
+          </div>
+        </div>
+
+        <nav class="tab-nav" role="tablist" aria-label="Main sections">
+          <button
+            type="button"
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            data-tab="cards"
+            id="tab-btn-cards"
+          >
+            <span class="tab-num">1</span>
+            <span data-i18n="navCards">Cards</span>
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="caller"
+            id="tab-btn-caller"
+          >
+            <span class="tab-num">2</span>
+            <span data-i18n="navCaller">Caller</span>
+            <span class="tab-badge" id="nav-calls-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="validator"
+            id="tab-btn-validator"
+          >
+            <span class="tab-num">3</span>
+            <span data-i18n="navValidator">Validate</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="status-pill" id="global-status-pill">
+            No cards yet
+          </div>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="en" title="English">EN</button>
+            <button type="button" class="lang-btn" data-lang="es" title="Español">ES</button>
+            <button type="button" class="lang-btn" data-lang="fr" title="Français">FR</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-export-session" data-i18n="btnSave" data-i18n-title="btnSaveTitle" title="Save session to a JSON file">
+            Save
+          </button>
+          <label class="btn btn-ghost btn-sm file-trigger" data-i18n-title="btnLoadTitle" title="Load a saved JSON session">
+            <span data-i18n="btnLoad">Load</span>
+            <input type="file" id="input-import-session" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: CARDS & CONFIG ==================== -->
+      <section id="panel-cards" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-cards">
+        <div class="cards-layout">
+          <!-- Left Sidebar: Configuration -->
+          <aside class="config-panel card-surface">
+            <div class="panel-header">
+              <h2 data-i18n="configHeading">Bingo Setup</h2>
+              <p data-i18n="configSubtitle">Enter your custom words or pick a ready-made template.</p>
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label for="words-input" data-i18n="labelWords">Custom words</label>
+                <button type="button" class="link-btn" id="btn-clear-words" data-i18n="btnClear">Clear</button>
+              </div>
+
+              <div class="preset-row">
+                <span class="preset-label" data-i18n="presetsLabel">Examples:</span>
+                <button type="button" class="chip-btn" data-preset="fiesta" data-i18n="presetFiesta">Party</button>
+                <button type="button" class="chip-btn" data-preset="oficina" data-i18n="presetOficina">Office</button>
+                <button type="button" class="chip-btn" data-preset="navidad" data-i18n="presetNavidad">Christmas</button>
+                <button type="button" class="chip-btn" data-preset="babyShower" data-i18n="presetBaby">Baby Shower</button>
+                <button type="button" class="chip-btn" data-preset="cultura" data-i18n="presetCultura">Movies &amp; Travel</button>
+              </div>
+
+              <textarea
+                id="words-input"
+                rows="9"
+                data-i18n-placeholder="wordsPlaceholder"
+                placeholder="Enter one word or phrase per line (or comma-separated on a single line)...&#10;Example:&#10;Toast&#10;Confetti&#10;Music&#10;Gift"
+                spellcheck="true"
+              ></textarea>
+
+              <div class="word-stats" id="word-stats">
+                <span class="word-count-badge" id="word-count-badge">0 / 24 words</span>
+                <span class="word-hint" id="word-hint"></span>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="form-group">
+              <label for="card-title-input" data-i18n="labelCardTitle">Card title</label>
+              <input type="text" id="card-title-input" value="BINGO" maxlength="36" data-i18n-placeholder="cardTitlePlaceholder" placeholder="e.g. FAMILY BINGO">
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label data-i18n="labelGridSize">Grid size</label>
+                <div class="segmented" role="radiogroup">
+                  <button type="button" class="seg-btn" data-grid-size="3">3×3</button>
+                  <button type="button" class="seg-btn" data-grid-size="4">4×4</button>
+                  <button type="button" class="seg-btn active" data-grid-size="5">5×5</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="card-count-input" data-i18n="labelCardCount">Number of cards</label>
+                <input type="number" id="card-count-input" min="1" max="200" value="12">
+              </div>
+            </div>
+
+            <div class="word-advice" id="word-advice" aria-live="polite">
+              <div class="word-advice-title" id="word-advice-title"></div>
+              <div class="word-advice-row" id="word-advice-line"></div>
+              <div class="word-advice-row" id="word-advice-blackout"></div>
+              <p class="word-advice-note" id="word-advice-note"></p>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="id-prefix-input" data-i18n="labelIdPrefix">Code prefix</label>
+                <input type="text" id="id-prefix-input" value="T" maxlength="6" placeholder="T">
+              </div>
+
+              <div class="form-group">
+                <label for="free-text-input" data-i18n="labelFreeText">Free space text</label>
+                <input type="text" id="free-text-input" value="FREE ★" maxlength="18" placeholder="FREE ★">
+              </div>
+            </div>
+
+            <div class="toggles-stack">
+              <label class="checkbox-row" id="free-center-row">
+                <input type="checkbox" id="free-center-checkbox" checked>
+                <span data-i18n="toggleFreeCenter">Include free space in the center</span>
+              </label>
+              <label class="checkbox-row" id="bingo-header-row">
+                <input type="checkbox" id="bingo-header-checkbox" checked>
+                <span data-i18n="toggleBingoLetters">Show B · I · N · G · O letters (5×5 grid)</span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label data-i18n="labelDesign">Card &amp; sheet design</label>
+              <div class="theme-swatches" role="radiogroup">
+                <button type="button" class="swatch active" data-theme="classic">
+                  <span class="swatch-dot" style="background:#D94E34"></span>
+                  <span data-i18n="designClassic">Classic</span>
+                </button>
+                <button type="button" class="swatch" data-theme="christmas">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#B31B2C 50%,#195B3B 50%)"></span>
+                  <span data-i18n="designChristmas">🎄 Christmas</span>
+                </button>
+                <button type="button" class="swatch" data-theme="party">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#E04F33 50%,#E6A229 50%)"></span>
+                  <span data-i18n="designParty">🎉 Party</span>
+                </button>
+                <button type="button" class="swatch" data-theme="baby">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#5A9BD4 50%,#E8A0BF 50%)"></span>
+                  <span data-i18n="designBaby">🍼 Baby</span>
+                </button>
+                <button type="button" class="swatch" data-theme="botanical">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#1B6B4A 50%,#C89A3C 50%)"></span>
+                  <span data-i18n="designBotanical">🌿 Elegant</span>
+                </button>
+                <button type="button" class="swatch" data-theme="mono">
+                  <span class="swatch-dot" style="background:#262626"></span>
+                  <span data-i18n="designMono">⚫ B&amp;W</span>
+                </button>
+              </div>
+              <label class="checkbox-row sheet-decor-toggle">
+                <input type="checkbox" id="sheet-decor-checkbox" checked>
+                <span data-i18n="toggleSheetDecor">Decorate sheet frame &amp; background when printing</span>
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-generate-cards" data-i18n="btnGenerate">
+              Generate cards
+            </button>
+            <p class="form-footnote" id="generate-footnote" data-i18n="generateFootnote">
+              Every card gets a unique layout and ID code for instant validation.
+            </p>
+          </aside>
+
+          <!-- Right Area: Generated Cards Preview -->
+          <div class="cards-stage">
+            <div class="stage-toolbar card-surface">
+              <div class="stage-meta">
+                <h2 id="cards-stage-title">Generated cards</h2>
+                <p id="cards-stage-subtitle">Generate your cards to view, print or download them.</p>
+              </div>
+
+              <div class="stage-controls">
+                <div class="search-box compact">
+                  <input
+                    type="search"
+                    id="cards-filter-input"
+                    data-i18n-placeholder="filterPlaceholder"
+                    placeholder="Search code or word..."
+                  >
+                </div>
+
+                <div class="print-controls">
+                  <select id="print-layout-select">
+                    <option value="1" data-i18n="printOpt1">1 per page (Large)</option>
+                    <option value="2-landscape" selected data-i18n="printOpt2Landscape">2 per page (Landscape · larger)</option>
+                    <option value="2" data-i18n="printOpt2Portrait">2 per page (Portrait · square)</option>
+                    <option value="4" data-i18n="printOpt4">4 per page</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary" id="btn-print-all" disabled>
+                    Print / PDF
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="cards-empty-state" class="empty-state card-surface">
+              <div class="empty-icon" aria-hidden="true">🎴</div>
+              <h3 data-i18n="cardsEmptyTitle">No cards generated yet</h3>
+              <p data-i18n-html="cardsEmptyDesc">Type your custom words on the left (or pick an example) and click <strong>Generate cards</strong>.</p>
+            </div>
+
+            <div id="cards-grid" class="cards-grid" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CALLER / DRAW ==================== -->
+      <section id="panel-caller" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-caller">
+        <div id="caller-empty-state" class="empty-state card-surface">
+          <div class="empty-icon" aria-hidden="true">📣</div>
+          <h3 data-i18n="callerEmptyTitle">Generate your cards first</h3>
+          <p data-i18n="callerEmptyDesc">The caller automatically uses the active word pool so every call matches your cards.</p>
+          <button type="button" class="btn btn-primary" id="btn-go-cards-from-caller" data-i18n="btnGoCards">
+            Go to card setup
+          </button>
+        </div>
+
+        <div id="caller-workspace" class="caller-workspace" hidden>
+          <!-- Main Stage -->
+          <div class="caller-hero card-surface" id="caller-hero">
+            <div class="caller-hero-top">
+              <div class="caller-progress-wrap">
+                <div class="caller-progress-labels">
+                  <strong id="caller-counter-label">0 of 0 words called</strong>
+                  <span id="caller-remaining-label">0 remaining</span>
+                </div>
+                <div class="progress-track" aria-hidden="true">
+                  <div class="progress-fill" id="caller-progress-fill" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="caller-top-actions">
+                <span class="pattern-pill" id="caller-pattern-pill">Rule: Classic line</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-projector">
+                  Projector mode
+                </button>
+              </div>
+            </div>
+
+            <div class="caller-display" aria-live="polite" aria-atomic="true">
+              <div class="caller-turn-badge" id="caller-turn-badge">Ready to start</div>
+              <div class="caller-current-word" id="caller-current-word">
+                Press “Draw word”
+              </div>
+              <div class="caller-recent" id="caller-recent"></div>
+            </div>
+
+            <div class="caller-controls">
+              <button type="button" class="btn btn-primary btn-xl" id="btn-draw-next">
+                Draw word
+                <kbd class="kbd-hint">Space</kbd>
+              </button>
+
+              <div class="caller-secondary-controls">
+                <button type="button" class="btn btn-secondary" id="btn-speak-current" disabled data-i18n="btnRepeatVoice">
+                  🔊 Read aloud
+                </button>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="toggle-auto-speak">
+                  <span data-i18n="toggleAutoVoice">Auto voice</span>
+                </label>
+
+                <div class="auto-draw-group">
+                  <button type="button" class="btn btn-secondary" id="btn-toggle-autodraw">
+                    ▶ Auto-draw
+                  </button>
+                  <select id="autodraw-interval">
+                    <option value="4">4s</option>
+                    <option value="7" selected>7s</option>
+                    <option value="10">10s</option>
+                    <option value="15">15s</option>
+                  </select>
+                </div>
+
+                <button type="button" class="btn btn-ghost" id="btn-undo-call" disabled data-i18n="btnUndo">
+                  Undo
+                </button>
+                <button type="button" class="btn btn-danger-ghost" id="btn-reset-draw" data-i18n="btnResetDraw">
+                  Reset draw
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lower Split: History + Master Board -->
+          <div class="caller-lower">
+            <div class="card-surface history-panel">
+              <div class="section-head">
+                <div>
+                  <h3 data-i18n="historyTitle">Call history</h3>
+                  <p data-i18n="historySubtitle">Most recent first</p>
+                </div>
+                <input
+                  type="search"
+                  id="history-search-input"
+                  class="compact-input"
+                  data-i18n-placeholder="historySearchPlaceholder"
+                  placeholder="Search word..."
+                >
+              </div>
+              <div id="caller-history-list" class="history-list">
+                <p class="muted-note">No words called yet.</p>
+              </div>
+            </div>
+
+            <div class="card-surface master-board-panel">
+              <div class="section-head">
+                <div>
+                  <h3 data-i18n="masterBoardTitle">Master word board</h3>
+                  <p id="master-board-hint">Alphabetical view of all words</p>
+                </div>
+                <label class="toggle-chip small">
+                  <input type="checkbox" id="toggle-manual-call">
+                  <span data-i18n="toggleManualClick">Manual click</span>
+                </label>
+              </div>
+              <div id="caller-master-board" class="master-board"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: VALIDATOR ==================== -->
+      <section id="panel-validator" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-validator">
+        <div id="validator-empty-state" class="empty-state card-surface">
+          <div class="empty-icon" aria-hidden="true">✅</div>
+          <h3 data-i18n="validatorEmptyTitle">No active cards to validate</h3>
+          <p data-i18n="validatorEmptyDesc">Generate your cards first, then draw words in the Caller tab to verify any card.</p>
+          <button type="button" class="btn btn-primary" id="btn-go-cards-from-validator" data-i18n="btnGoCardsValidator">
+            Go to card generator
+          </button>
+        </div>
+
+        <div id="validator-workspace" class="validator-workspace" hidden>
+          <!-- Pattern Selector Bar -->
+          <div class="pattern-bar card-surface">
+            <div class="pattern-bar-left">
+              <h3 data-i18n="patternHeading">Winning rule (Bingo pattern)</h3>
+              <p id="pattern-description">Any full row, column or diagonal</p>
+              <div class="pattern-pills" id="pattern-pills" role="radiogroup"></div>
+            </div>
+
+            <div class="pattern-preview-box">
+              <span class="pattern-preview-label" id="pattern-preview-label">Pattern preview</span>
+              <div id="pattern-mini-grid" class="pattern-mini-grid"></div>
+              <span class="pattern-custom-hint" id="pattern-custom-hint" hidden data-i18n="patternCustomHint">Click squares to toggle required spaces</span>
+            </div>
+          </div>
+
+          <!-- Validator Sub-modes -->
+          <div class="validator-grid">
+            <!-- Left: Validate by Card ID -->
+            <div class="card-surface validator-main">
+              <div class="subtab-bar">
+                <button type="button" class="subtab-btn active" data-val-mode="by-id" data-i18n="subtabById">
+                  Validate by card code
+                </button>
+                <button type="button" class="subtab-btn" data-val-mode="manual" data-i18n="subtabManual">
+                  Validate spoken words
+                </button>
+              </div>
+
+              <!-- Mode A: By Card ID -->
+              <div id="val-mode-by-id" class="val-mode-panel active">
+                <div class="validator-lookup-bar">
+                  <div class="lookup-input-wrap">
+                    <label for="validator-id-input" data-i18n="labelLookupId">Card code or number</label>
+                    <input
+                      type="text"
+                      id="validator-id-input"
+                      data-i18n-placeholder="placeholderLookupId"
+                      placeholder="e.g. T-001 or just 1"
+                      autocomplete="off"
+                    >
+                  </div>
+                  <div class="lookup-select-wrap">
+                    <label for="validator-card-select" data-i18n="labelLookupSelect">Or pick a card</label>
+                    <select id="validator-card-select"></select>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="btn-run-validate" data-i18n="btnCheck">
+                    Check
+                  </button>
+                </div>
+
+                <div id="validator-result-area" class="validator-result-area">
+                  <p class="muted-note">Enter a card code (for example, <strong>T-001</strong>) to check whether it has a bingo with the words called so far.</p>
+                </div>
+              </div>
+
+              <!-- Mode B: Manual Word Check -->
+              <div id="val-mode-manual" class="val-mode-panel" hidden>
+                <div class="form-group">
+                  <label for="manual-words-input" data-i18n="labelManualWords">Words claimed by the player (one per line or comma-separated)</label>
+                  <textarea
+                    id="manual-words-input"
+                    rows="4"
+                    data-i18n-placeholder="placeholderManualWords"
+                    placeholder="e.g. Toast, Confetti, Music, Gift, Cake"
+                  ></textarea>
+                </div>
+                <div class="manual-actions">
+                  <button type="button" class="btn btn-primary" id="btn-validate-manual" data-i18n="btnVerifyWords">
+                    Verify words
+                  </button>
+                  <button type="button" class="btn btn-ghost" id="btn-clear-manual" data-i18n="btnClear">
+                    Clear
+                  </button>
+                </div>
+                <div id="manual-validation-result" class="manual-result"></div>
+              </div>
+            </div>
+
+            <!-- Right: Global Scanner -->
+            <aside class="card-surface scanner-panel">
+              <div class="scanner-head">
+                <div>
+                  <h3 data-i18n="scannerTitle">Global scanner</h3>
+                  <p data-i18n="scannerSubtitle">Check all cards in the game at once.</p>
+                </div>
+                <label class="toggle-chip small">
+                  <input type="checkbox" id="toggle-scanner-reveal">
+                  <span data-i18n="toggleShow">Show</span>
+                </label>
+              </div>
+
+              <div id="scanner-locked" class="scanner-locked">
+                <p data-i18n="scannerLockedDesc">Hidden to avoid spoilers while hosting the draw.</p>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-reveal-scanner" data-i18n="btnRevealScanner">
+                  Scan all cards now
+                </button>
+              </div>
+
+              <div id="scanner-results" class="scanner-results" hidden></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <!-- Dedicated Print Container (only visible during window.print()) -->
+  <div id="print-sheet" class="print-sheet" aria-hidden="true"></div>
+</body>
+</html>
