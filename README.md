@@ -2,6 +2,8 @@
 
 Make bingo cards with your own words, call them at random and check the winners. It runs entirely in the browser: no account, no server, and it works offline.
 
+**[Play it online](https://word-bingo.felexx90.workers.dev)**
+
 The interface is in English by default, with Spanish and French available from the header.
 
 ## Features
@@ -47,3 +49,7 @@ The Worker takes its name from the project folder.
 ## How the word suggestion works
 
 Each card is an independent random selection from the word list, so the chance that two or more cards win on the same call can be calculated exactly. The app suggests the smallest list, rounded up to a multiple of 5, that keeps ties at or below 15% for a line and 25% for a full card.
+
+## License
+
+[MIT](LICENSE)
